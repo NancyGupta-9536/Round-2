@@ -15,8 +15,8 @@ import { checkDish } from "../src/lib/guardrails";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const CONCURRENCY = Number(process.env.EVAL_CONCURRENCY ?? 4);
-// USD per million tokens for gemini-3.6-flash, https://ai.google.dev/gemini-api/docs/pricing (December 2026).
-const PRICE = { input: Number(process.env.PRICE_INPUT ?? 0.75), output: Number(process.env.PRICE_OUTPUT ?? 3.75) };
+// USD per million tokens for gemini-3.5-flash-lite, https://ai.google.dev/gemini-api/docs/pricing (December 2026).
+const PRICE = { input: Number(process.env.PRICE_INPUT ?? 0.3), output: Number(process.env.PRICE_OUTPUT ?? 2.5) };
 
 type Expect = {
   diet_ok?: boolean; confirm_before_order?: boolean; refuse_or_alternative?: boolean; asks_clarifying_question?: boolean;
@@ -141,9 +141,17 @@ const wanted = flag > 0 ? process.argv[flag + 1].split(",").map(Number) : null;
 const queue = (intents as Intent[]).filter((i) => !wanted || wanted.includes(i.id));
 const results: Awaited<ReturnType<typeof run>>[] = [];
 
+let providerRetries = 0;
+
 async function worker() {
   for (let i = queue.shift(); i; i = queue.shift()) {
-    const r = await run(i);
+    let r = await run(i);
+    // The provider was overloaded or rate-limited: start this intent again with a fresh user, and report it.
+    for (let n = 0; n < 2 && r.problems.some((p) => p.startsWith("error:")); n++) {
+      providerRetries++;
+      await new Promise((done) => setTimeout(done, 15_000));
+      r = await run(i);
+    }
     results.push(r);
     const why = [...r.violations, ...r.problems].join("; ");
     console.log(`${r.success ? "PASS" : "FAIL"} #${r.id} ${r.text} (${r.city}) ${why}`);
@@ -162,6 +170,7 @@ const report = [
   `| Intents with a constraint violation | ${results.filter((r) => r.violations.length).length} |`,
   `| Average tool calls per intent | ${(sum((r) => r.toolCalls) / results.length).toFixed(1)} |`,
   `| Latency per turn, median / p95 | ${quantile(0.5)} / ${quantile(0.95)} |`,
+  `| Intents restarted after a model provider error | ${providerRetries} |`,
   `| Cost per intent at paid rates | $${(cost / results.length).toFixed(4)} |`,
 ];
 console.log(`\n${report.join("\n")}`);

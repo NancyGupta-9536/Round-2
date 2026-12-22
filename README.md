@@ -55,7 +55,7 @@ If `DATABASE_URL` is empty, the app uses an embedded Postgres in `.data/`, alrea
 | `DATABASE_URL` | Postgres connection string, for example from Neon |
 | `GEMINI_API_KEY` | From Google AI Studio |
 | `AUTH_SECRET` | At least 32 random characters |
-| `GEMINI_MODEL` | Optional. Default `gemini-3.6-flash` |
+| `GEMINI_MODEL` | Optional. Default `gemini-3.5-flash-lite` |
 
 ## Test and evaluate
 

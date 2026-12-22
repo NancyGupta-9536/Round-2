@@ -6,7 +6,7 @@ import { listOrders } from "./commerce";
 import { gatePlaceOrder, type PlaceOrderArgs } from "./confirm-gate";
 import type { OrderView } from "./contracts";
 
-export const MODEL_ID = process.env.GEMINI_MODEL ?? "gemini-3.6-flash";
+export const MODEL_ID = process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";
 const MAX_STEPS = 10;
 
 export const defaultModel = (): LanguageModel =>
@@ -65,8 +65,8 @@ export async function runGenie({ user, token, mcpUrl, messages, model = defaultM
   }) as typeof execute;
   const close = () => client.close();
   return streamText({
-    model, tools, messages, abortSignal, instructions: instructions(user, past), temperature: 0,
+    model, tools, messages, abortSignal, instructions: instructions(user, past), temperature: 0, maxRetries: 4,
     stopWhen: isStepCount(MAX_STEPS), onEnd: close, onAbort: close,
-    onError: async ({ error }) => { console.error(error); await close(); },
+    onError: async ({ error }) => { console.error("Genie model error:", error instanceof Error ? error.message : error); await close(); },
   });
 }
