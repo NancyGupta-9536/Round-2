@@ -141,7 +141,7 @@ function cartView({ restaurant, lines }: Awaited<ReturnType<typeof readCart>>, u
       dish_id: dish.id, name: dish.name, quantity, unit_price: dish.price, line_total: dish.price * quantity,
     })),
     total, eta_minutes: restaurant ? etaOf(lines, restaurant, user) : null,
-    notes: user.budget !== null && total > user.budget ? [`Cart is above the user's ₹${user.budget} budget.`] : [],
+    notes: user.budget !== null && total > user.budget ? [`Cart is above the ₹${user.budget} budget.`] : [],
   };
 }
 
