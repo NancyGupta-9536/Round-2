@@ -2,6 +2,8 @@
 
 Order food from any AI assistant. This repo has a small food delivery backend, a remote MCP server on top of it, and Genie, a web chat that uses the same MCP tools.
 
+**Live:** https://round-2-wine.vercel.app (MCP endpoint: https://round-2-wine.vercel.app/mcp)
+
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and trade-offs.
 
 ## Connect an MCP client
@@ -9,7 +11,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and trade-offs.
 The endpoint is `/mcp` (Streamable HTTP). Get a test token, which creates a fresh user with that profile:
 
 ```bash
-curl -X POST http://localhost:3000/api/eval/token \
+curl -X POST https://round-2-wine.vercel.app/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
@@ -19,7 +21,7 @@ Send it as `Authorization: Bearer <token>`. For Cursor, in `.cursor/mcp.json`:
 ```json
 {
   "mcpServers": {
-    "twiggy": { "url": "http://localhost:3000/mcp", "headers": { "Authorization": "Bearer <token>" } }
+    "twiggy": { "url": "https://round-2-wine.vercel.app/mcp", "headers": { "Authorization": "Bearer <token>" } }
   }
 }
 ```
