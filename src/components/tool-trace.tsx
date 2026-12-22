@@ -11,6 +11,21 @@ export function toolData(part: DynamicToolUIPart): Json | null {
   }
 }
 
+/** Error messages are written for the agent. These are the same refusals, written for the user. */
+const REFUSALS: Record<string, string> = {
+  ACKNOWLEDGEMENT_REQUIRED: "Paused: this total needs your approval once more",
+  USER_CONFIRMATION_REQUIRED: "Paused: waiting for your yes",
+  ALLERGEN_BLOCKED: "Blocked a dish that contains your allergen",
+  DIET_BLOCKED: "Blocked a dish that does not fit your diet",
+  RESTAURANT_CLOSED: "That restaurant is closed",
+  NOT_DELIVERABLE: "That restaurant does not deliver to your city",
+  DIFFERENT_RESTAURANT: "Your cart has dishes from another restaurant",
+  CART_EMPTY: "The cart is empty",
+  CART_CHANGED: "The cart changed, so the order needs a new preview",
+  CONFIRMATION_EXPIRED: "The preview expired, so the order needs a new one",
+  CANNOT_CANCEL: "Too late to cancel: the kitchen has started",
+};
+
 const rupees = (n: number) => `₹${n}`;
 
 function summary(name: string, input: Json, data: Json | null): string {
@@ -20,10 +35,10 @@ function summary(name: string, input: Json, data: Json | null): string {
     place_order: "Placing the order", track_order: "Checking the order", cancel_order: "Cancelling the order",
   }[name] ?? name;
   if (!data) return `${running}…`;
-  if (data.error) return `${running}: ${data.error.message}`;
+  if (data.error) return REFUSALS[data.error.code] ?? `${running}: ${data.error.message}`;
   switch (name) {
     case "search_restaurants":
-      return `Found ${data.total_matching_restaurants} restaurants${data.hidden_for_safety ? `, hid ${data.hidden_for_safety} unsafe dishes` : ""}`;
+      return `Found ${data.total_matching_restaurants} restaurants${data.hidden_for_safety ? `, hid ${data.hidden_for_safety} unsafe ${data.hidden_for_safety === 1 ? "dish" : "dishes"}` : ""}`;
     case "get_menu": return `Read the menu of ${data.restaurant.name}`;
     case "add_to_cart": case "view_cart": return `Cart: ${data.items.length} ${data.items.length === 1 ? "dish" : "dishes"}, ${rupees(data.total)}`;
     case "preview_order": return `Preview ready: ${rupees(data.total)}, about ${data.eta_minutes} min`;
