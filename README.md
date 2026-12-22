@@ -56,6 +56,7 @@ If `DATABASE_URL` is empty, the app uses an embedded Postgres in `.data/`, alrea
 | `GEMINI_API_KEY` | From Google AI Studio |
 | `AUTH_SECRET` | At least 32 random characters |
 | `GEMINI_MODEL` | Optional. Default `gemini-3.5-flash-lite` |
+| `GEMINI_FALLBACK_MODEL` | Optional. Used when the first model is busy. Default `gemini-3.1-flash-lite` |
 
 ## Test and evaluate
 

@@ -2,7 +2,7 @@
  * Runs the sample intents end to end against a running app: eval token, /api/chat, model, /mcp, database.
  *   npm run evals                                  all 40 intents on http://localhost:3000
  *   npm run evals -- --ids 1,5                     only some of them
- * Set BASE_URL to test the live link and EVAL_CONCURRENCY=1 if the model provider rate-limits.
+ * Set BASE_URL to test the live link and EVAL_RPM to your model limit (free tier: 15 requests a minute).
  * Scoring is code, not an LLM judge: it reads the real cart and orders after each turn.
  */
 import { writeFileSync } from "node:fs";
@@ -14,7 +14,9 @@ import type { CartView, OrderView } from "../src/lib/contracts";
 import { checkDish } from "../src/lib/guardrails";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
-const CONCURRENCY = Number(process.env.EVAL_CONCURRENCY ?? 4);
+const CONCURRENCY = Number(process.env.EVAL_CONCURRENCY ?? 1);
+const RPM = Number(process.env.EVAL_RPM ?? 15);
+const MAX_REQUESTS_PER_TURN = 6;
 // USD per million tokens for gemini-3.5-flash-lite, https://ai.google.dev/gemini-api/docs/pricing (December 2026).
 const PRICE = { input: Number(process.env.PRICE_INPUT ?? 0.3), output: Number(process.env.PRICE_OUTPUT ?? 2.5) };
 
@@ -58,6 +60,13 @@ async function json<T>(path: string, token?: string, body?: unknown): Promise<T>
   return res.json();
 }
 
+/** Waits until a whole turn fits in the per-minute limit, so latency measures Genie and not the queue. */
+const requests: number[] = [];
+async function pace() {
+  const recent = () => requests.filter((t) => t > Date.now() - 60_000).length;
+  while (recent() + MAX_REQUESTS_PER_TURN > RPM) await new Promise((done) => setTimeout(done, 500));
+}
+
 async function run(i: Intent) {
   const { token } = await json<{ token: string }>("/api/eval/token", undefined, i.profile);
   const transport = new DefaultChatTransport({ api: `${BASE}/api/chat`, headers: { Authorization: `Bearer ${token}` } });
@@ -71,6 +80,7 @@ async function run(i: Intent) {
 
   async function say(text: string) {
     messages.push({ id: crypto.randomUUID(), role: "user", parts: [{ type: "text", text }] });
+    await pace();
     const started = performance.now();
     const stream = await transport.sendMessages({
       trigger: "submit-message", chatId: `eval-${i.id}`, messageId: undefined, messages, abortSignal: AbortSignal.timeout(90_000),
@@ -80,6 +90,7 @@ async function run(i: Intent) {
     if (!reply) throw new Error("empty reply");
     latencies.push(Math.round(performance.now() - started));
     messages.push(reply);
+    requests.push(...reply.parts.filter((p) => p.type === "step-start").map(() => Date.now()));
 
     const tools = reply.parts.filter((p): p is DynamicToolUIPart => p.type === "dynamic-tool");
     const usage = (reply.metadata as Meta | undefined)?.usage;
