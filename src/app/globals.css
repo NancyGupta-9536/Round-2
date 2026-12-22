@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #fbf7f0;
+  --color-ink: #23180f;
+  --color-muted: #75675a;
+  --color-line: #e8dfd2;
+  --color-leaf: #1f6b45;
+  --color-leaf-soft: #e3efe6;
+  --color-chilli: #b93a1e;
+  --color-chilli-soft: #fbe8e2;
+}
+
+body { background: var(--color-paper); color: var(--color-ink); }
+
+@layer components {
+  .field { @apply w-full rounded-lg border border-line bg-white px-3 py-2 text-base outline-none focus:border-leaf focus:ring-2 focus:ring-leaf/20; }
+  .btn { @apply cursor-pointer rounded-lg bg-leaf px-4 py-2 font-medium text-white hover:bg-leaf/90 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-quiet { @apply cursor-pointer rounded-lg border border-line bg-white px-3 py-2 text-sm hover:border-leaf disabled:opacity-50; }
+}
