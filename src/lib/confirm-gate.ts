@@ -6,7 +6,7 @@ const NO = /\b(no|nope|not|don'?t|wait|stop|cancel|change|instead|but|nahi+n?|na
 /** A clear yes. Mixed messages such as "yes but make it two" do not count: the cart is about to change. */
 export const isAffirmative = (text: string) => YES.test(text) && !NO.test(text);
 
-const textOf = (m: ModelMessage) => typeof m.content === "string"
+export const textOf = (m: ModelMessage) => typeof m.content === "string"
   ? m.content : m.content.map((p) => (p.type === "text" ? p.text : "")).join(" ");
 
 export type PlaceOrderArgs = { confirmation_id?: unknown; acknowledged_total?: unknown };
