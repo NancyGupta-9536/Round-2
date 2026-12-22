@@ -4,6 +4,8 @@ Order food from any AI assistant. This repo has a small food delivery backend, a
 
 **Live:** https://round-2-wine.vercel.app (MCP endpoint: https://round-2-wine.vercel.app/mcp)
 
+Test login: `demo@example.com` / `Demo@123` (vegetarian, peanut allergy, Bengaluru, ₹500 budget). You can also sign up with any email.
+
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and trade-offs.
 
 ## Connect an MCP client
