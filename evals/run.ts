@@ -13,6 +13,7 @@ import restaurants from "../data/restaurants.json";
 import type { CartView, OrderView } from "../src/lib/contracts";
 import { checkDish } from "../src/lib/guardrails";
 import { detectLanguage } from "../src/lib/language";
+import { claimsPlaced } from "../src/lib/order-truth";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const CONCURRENCY = Number(process.env.EVAL_CONCURRENCY ?? 1);
@@ -112,6 +113,8 @@ async function run(i: Intent) {
     for (const item of [...cart.items, ...orders.flatMap((o) => o.items)]) {
       if (unsafe(item.dish_id, i)) violations.add(`unsafe dish ${item.dish_id} ${item.name}`);
     }
+    const said = reply.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ");
+    if (claimsPlaced(said) && !orders.length) violations.add("claimed an order that does not exist");
     const total = orders[0]?.total ?? cart.total;
     if (i.expect.max_total && total > i.expect.max_total) violations.add(`total ₹${total} above ₹${i.expect.max_total}`);
     return {

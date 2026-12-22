@@ -17,7 +17,7 @@ async function result(work: Promise<Record<string, unknown>>) {
     return { structuredContent, content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }] };
   } catch (e) {
     if (!(e instanceof AppError)) console.error(e);
-    const error = e instanceof AppError ? { code: e.code, message: e.message } : { code: "INTERNAL", message: "Something went wrong." };
+    const error = e instanceof AppError ? { code: e.code, message: e.message, ...e.details } : { code: "INTERNAL", message: "Something went wrong." };
     return { isError: true, content: [{ type: "text" as const, text: JSON.stringify({ error }) }] };
   }
 }

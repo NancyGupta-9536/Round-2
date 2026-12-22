@@ -8,7 +8,7 @@ const HTTP: Partial<Record<ErrorCode, number>> = { UNAUTHORIZED: 401, INVALID_IN
 
 /** An expected refusal, safe to show to users and agents. Anything else is a bug and stays opaque. */
 export class AppError extends Error {
-  constructor(readonly code: ErrorCode, message: string) {
+  constructor(readonly code: ErrorCode, message: string, readonly details: Record<string, number> = {}) {
     super(message);
   }
   get status() {

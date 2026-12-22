@@ -3,9 +3,10 @@ import { createMCPClient } from "@ai-sdk/mcp";
 import { APICallError, isStepCount, streamText, wrapLanguageModel, type LanguageModel, type ModelMessage } from "ai";
 import type { User } from "@/db/schema";
 import { listOrders } from "./commerce";
-import { gatePlaceOrder, textOf, type PlaceOrderArgs } from "./confirm-gate";
+import { gatePlaceOrder, isConfirming, textOf, type PlaceOrderArgs } from "./confirm-gate";
 import type { OrderView } from "./contracts";
 import { replyLanguage, type Language } from "./language";
+import { REFUSED, toolError } from "./order-truth";
 
 export const MODEL_ID = process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";
 /** Free-tier limits are counted per model, so a second model keeps Genie answering when the first is busy. */
@@ -64,6 +65,9 @@ Safety
 Style: reply only in ${language}${language === "Hinglish" ? ", written in Roman script" : ""}. Short, warm, plain text without markdown. Use ₹.`;
 }
 
+export const conversationLanguage = (messages: ModelMessage[]) =>
+  replyLanguage(messages.filter((m) => m.role === "user").map(textOf));
+
 type GenieOptions = {
   user: User; token: string; mcpUrl: string; messages: ModelMessage[]; model?: LanguageModel; abortSignal?: AbortSignal; fetch?: typeof globalThis.fetch;
 };
@@ -84,8 +88,12 @@ export async function runGenie({ user, token, mcpUrl, messages, model = defaultM
   }) as typeof execute;
   const close = () => client.close();
   return streamText({
-    model, tools, messages, abortSignal, instructions: instructions(user, past, replyLanguage(messages.filter((m) => m.role === "user").map(textOf))), temperature: 0, maxRetries: 4,
-    stopWhen: isStepCount(MAX_STEPS), onEnd: close, onAbort: close,
+    model, tools, messages, abortSignal, instructions: instructions(user, past, conversationLanguage(messages)), temperature: 0, maxRetries: 4,
+    // After a clear yes to a preview the next move is not the model's choice.
+    prepareStep: ({ stepNumber }) => (stepNumber === 0 && isConfirming(messages) ? { toolChoice: { type: "tool", toolName: "place_order" } } : {}),
+    // A refused order ends the turn: order-truth.ts asks the question, so the model cannot claim it was placed.
+    stopWhen: [isStepCount(MAX_STEPS), ({ steps }) => steps.at(-1)?.toolResults.some((r) => r.toolName === "place_order" && REFUSED.includes(toolError(r.output)?.code ?? "")) ?? false],
+    onEnd: close, onAbort: close,
     onError: async ({ error }) => { console.error("Genie model error:", error instanceof Error ? error.message : error); await close(); },
   });
 }

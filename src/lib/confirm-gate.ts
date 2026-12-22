@@ -9,6 +9,19 @@ export const isAffirmative = (text: string) => YES.test(text) && !NO.test(text);
 export const textOf = (m: ModelMessage) => typeof m.content === "string"
   ? m.content : m.content.map((p) => (p.type === "text" ? p.text : "")).join(" ");
 
+/** True when the user has just said yes to a preview, or to the second question about its total. */
+export function isConfirming(history: ModelMessage[]) {
+  const last = history.findLastIndex((m) => m.role === "user");
+  if (last < 0 || !isAffirmative(textOf(history[last]))) return false;
+  const previousTurn = history.slice(history.slice(0, last).findLastIndex((m) => m.role === "user") + 1, last);
+  const asked = previousTurn.flatMap((m) => (m.role === "tool" ? m.content : []))
+    .findLast((p) => p.type === "tool-result");
+  if (asked?.type !== "tool-result") return false;
+  const output = JSON.stringify(asked.output);
+  return (asked.toolName === "preview_order" && output.includes("cnf_"))
+    || (asked.toolName === "place_order" && /ACKNOWLEDGEMENT_REQUIRED|USER_CONFIRMATION_REQUIRED/.test(output));
+}
+
 export type PlaceOrderArgs = { confirmation_id?: unknown; acknowledged_total?: unknown };
 export type GateResult = { ok: true; args: PlaceOrderArgs } | { ok: false; message: string };
 

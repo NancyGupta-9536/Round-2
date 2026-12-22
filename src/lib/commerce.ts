@@ -235,7 +235,7 @@ export async function placeOrder(user: User, input: z.infer<typeof placeOrderInp
     }
     const warnings = totalWarnings(conf.total, user);
     if (warnings.length && input.acknowledged_total !== conf.total) {
-      throw new AppError("ACKNOWLEDGEMENT_REQUIRED", `${warnings.join(" ")} Once the user agrees to ₹${conf.total}, send acknowledged_total: ${conf.total}.`);
+      throw new AppError("ACKNOWLEDGEMENT_REQUIRED", `${warnings.join(" ")} Once the user agrees to ₹${conf.total}, send acknowledged_total: ${conf.total}.`, { total: conf.total });
     }
 
     const [claimed] = await tx.update(confirmations).set({ usedAt: now })

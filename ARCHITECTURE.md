@@ -37,6 +37,8 @@ A prompt can ask a model to wait for a yes, but a model can be talked out of it 
 
 An external MCP client is trusted to relay the user's yes. In Genie we control the client, so `confirm-gate.ts` goes further: the latest user message must be a clear yes to a preview from an earlier turn, and `acknowledged_total` is dropped until the user has said yes twice.
 
+Whether an order exists is a fact, so the model does not get to state it. After a clear yes, `genie.ts` forces the `place_order` call. If that call is refused, the turn ends and `order-truth.ts` writes the reply. It also corrects a reply that claims an order when no order tool succeeded. We added this after the model told a user "your order has been placed" when the server had refused it.
+
 ## Guardrails
 
 - **Allergens and diet:** `checkDish` is the only rule, used in search, menu, cart, preview and order. Allergens the dataset does not label, such as fish or sesame, are matched on the dish name, and the tool result says the match is not certain.
