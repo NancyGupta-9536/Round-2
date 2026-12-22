@@ -1,0 +1,41 @@
+{
+  "name": "twiggy-genie",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:setup": "tsx --env-file=.env.local scripts/db-setup.ts",
+    "evals": "tsx --env-file=.env.local evals/run.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/google": "4.0.148",
+    "@ai-sdk/mcp": "2.0.121",
+    "@ai-sdk/react": "4.0.214",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@neondatabase/serverless": "1.2.2",
+    "ai": "7.1.18",
+    "drizzle-orm": "0.45.4",
+    "jose": "6.3.1",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "drizzle-kit": "0.31.11",
+    "tailwindcss": "4.3.5",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}
