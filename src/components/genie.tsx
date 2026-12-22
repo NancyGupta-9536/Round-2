@@ -2,26 +2,38 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type DynamicToolUIPart } from "ai";
+import { ArrowUp, Bike, IndianRupee, Leaf, LogOut, MapPin, Mic, Repeat2, ShieldAlert, ShoppingBag, Sparkles, Flame, IceCreamCone, Square, SquarePen, UserRound } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { STATUS_TEXT, api, type Profile } from "@/lib/client";
 import type { CartView, OrderView } from "@/lib/contracts";
+import { REFUSED } from "@/lib/order-truth";
 import { CartPanel } from "./cart-panel";
+import { ChatMessage } from "./chat-message";
 import { ProfileFields, readProfile } from "./profile-fields";
-import { ToolTrace, toolData } from "./tool-trace";
+import { toolData } from "./tool-trace";
+import { Logo, Sheet } from "./ui";
 import { useVoice } from "./use-voice";
 
-const IDEAS = ["Something spicy under ₹300 in 30 minutes", "A light Jain lunch", "Kuch meetha chahiye, 150 ke andar", "Order my usual"];
+const IDEAS = [
+  { icon: Flame, text: "Something spicy under ₹300 in 30 minutes" },
+  { icon: Leaf, text: "A light Jain lunch" },
+  { icon: IceCreamCone, text: "Kuch meetha chahiye, 150 ke andar" },
+  { icon: Repeat2, text: "Order my usual" },
+];
+const DIET_TEXT = { veg: "Vegetarian", jain: "Jain", eggetarian: "Vegetarian + egg", nonveg: "Non-vegetarian" };
 const transport = new DefaultChatTransport({ api: "/api/chat" });
 const isOver = (o: OrderView) => o.status === "DELIVERED" || o.status === "CANCELLED";
 
 export function Genie({ user, onUser }: { user: Profile; onUser: (u: Profile | null) => void }) {
-  const { messages, sendMessage, status, error, regenerate, stop } = useChat({ transport });
+  const { messages, sendMessage, setMessages, status, error, regenerate, stop } = useChat({ transport });
   const [input, setInput] = useState("");
   const [cart, setCart] = useState<CartView | null>(null);
   const [order, setOrder] = useState<OrderView | null>(null);
   const [updates, setUpdates] = useState<string[]>([]);
   const [cartError, setCartError] = useState("");
   const [editing, setEditing] = useState(false);
+  const [profileError, setProfileError] = useState("");
+  const [cartOpen, setCartOpen] = useState(false);
   const spoken = useRef(false);
   const end = useRef<HTMLDivElement>(null);
   const busy = status === "submitted" || status === "streaming";
@@ -59,7 +71,7 @@ export function Genie({ user, onUser }: { user: Profile; onUser: (u: Profile | n
     return () => source.close();
   }, [trackedId]);
 
-  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages, updates]);
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages, updates, status]);
 
   // Answer aloud only when the user spoke.
   const last = messages.at(-1);
@@ -71,7 +83,7 @@ export function Genie({ user, onUser }: { user: Profile; onUser: (u: Profile | n
 
   const lastTool = last?.role === "assistant" ? last.parts.findLast((p): p is DynamicToolUIPart => p.type === "dynamic-tool") : undefined;
   const lastData = lastTool && toolData(lastTool);
-  const awaitingYes = !busy && lastData && (lastTool.toolName === "preview_order" ? !lastData.error : lastData.error?.code === "ACKNOWLEDGEMENT_REQUIRED");
+  const awaitingYes = !busy && lastData && (lastTool.toolName === "preview_order" ? !lastData.error : REFUSED.includes(lastData.error?.code));
 
   async function changeQuantity(dish_id: string, quantity: number) {
     setCartError("");
@@ -87,71 +99,109 @@ export function Genie({ user, onUser }: { user: Profile; onUser: (u: Profile | n
     try {
       onUser((await api<{ user: Profile }>("/api/profile", readProfile(new FormData(e.currentTarget), user), "PUT")).user);
       setEditing(false);
+      setProfileError("");
     } catch (err) {
-      setCartError((err as Error).message);
+      setProfileError((err as Error).message);
     }
   }
 
+  const count = cart?.items.reduce((n, i) => n + i.quantity, 0) ?? 0;
+  const panel = (
+    <CartPanel cart={cart} order={order} busy={busy} error={cartError} onQuantity={changeQuantity}
+      onReview={() => { setCartOpen(false); send("Show me the order preview for my cart"); }} />
+  );
+  const facts = [
+    { icon: MapPin, text: user.city },
+    { icon: Leaf, text: DIET_TEXT[user.diet] },
+    ...(user.allergens.length ? [{ icon: ShieldAlert, text: `No ${user.allergens.join(", ").replaceAll("_", " ")}` }] : []),
+    ...(user.budget ? [{ icon: IndianRupee, text: `${user.budget} budget` }] : []),
+  ];
+
   return (
-    <div className="mx-auto flex h-dvh max-w-6xl flex-col px-4">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line py-3">
-        <h1 className="font-bold text-leaf">Twiggy Genie</h1>
-        <p className="min-w-0 flex-1 truncate text-sm text-muted">
-          {user.city}, {user.diet}{user.allergens.length > 0 && `, no ${user.allergens.join(", ").replaceAll("_", " ")}`}{user.budget && `, ₹${user.budget} budget`}
-        </p>
-        <button className="btn-quiet" onClick={() => setEditing(!editing)} aria-expanded={editing}>Profile</button>
-        <button className="btn-quiet" onClick={async () => { await api("/api/auth/logout", {}); onUser(null); }}>Log out</button>
+    <div className="flex h-dvh flex-col">
+      <header className="flex items-center gap-2 border-b border-line px-4 py-2.5 sm:px-6">
+        <h1><Logo /></h1>
+        <button onClick={() => setEditing(true)} className="mx-auto hidden cursor-pointer items-center gap-4 rounded-xl bg-mist px-4 py-2 text-sm hover:bg-leaf-soft md:flex" aria-label="Edit your food profile">
+          {facts.map(({ icon: Icon, text }) => <span key={text} className="flex items-center gap-1.5"><Icon className="size-4 text-leaf" />{text}</span>)}
+        </button>
+        <div className="ml-auto flex md:ml-0">
+          {messages.length > 0 && <button className="btn-icon" disabled={busy} onClick={() => { setMessages([]); setUpdates([]); }} aria-label="New chat" title="New chat"><SquarePen className="size-5" /></button>}
+          <button className="btn-icon" onClick={() => setEditing(true)} aria-label="Food profile" title="Food profile"><UserRound className="size-5" /></button>
+          <button className="btn-icon" onClick={async () => { await api("/api/auth/logout", {}); onUser(null); }} aria-label="Log out" title="Log out"><LogOut className="size-5" /></button>
+        </div>
       </header>
 
-      {editing && (
-        <form onSubmit={saveProfile} className="max-w-xl space-y-4 overflow-y-auto border-b border-line py-4">
-          <ProfileFields value={user} />
-          <button className="btn">Save profile</button>
-        </form>
-      )}
-
-      <div className="flex min-h-0 flex-1 flex-col-reverse gap-4 py-4 md:flex-row">
-        <main className="flex min-h-0 flex-1 flex-col">
-          <div className="flex-1 space-y-4 overflow-y-auto pr-1" aria-live="polite">
-            {!messages.length && (
-              <div className="pt-6">
-                <h2 className="text-2xl font-bold">What would you like to eat?</h2>
-                <p className="mt-1 text-muted">Type or speak, in English or Hinglish.</p>
-                <div className="mt-4 flex flex-wrap gap-2">{IDEAS.map((i) => <button key={i} className="btn-quiet" onClick={() => send(i)}>{i}</button>)}</div>
-              </div>
-            )}
-            {messages.map((m) => (
-              <div key={m.id} className={m.role === "user" ? "ml-auto w-fit max-w-[85%] rounded-2xl bg-leaf-soft px-4 py-2" : "max-w-[65ch]"}>
-                {m.parts.map((p, i) => p.type === "text" ? <p key={i} className="whitespace-pre-wrap">{p.text}</p>
-                  : p.type === "dynamic-tool" ? <ToolTrace key={i} part={p} /> : null)}
-              </div>
-            ))}
-            {status === "submitted" && <p className="text-sm text-muted">Genie is thinking…</p>}
-            {awaitingYes && (
-              <div className="flex gap-2">
-                <button className="btn" onClick={() => send("Yes, place the order")}>Yes, order it</button>
-                <button className="btn-quiet" onClick={() => send("No, don't order yet")}>Not yet</button>
-              </div>
-            )}
-            {updates.map((u, i) => <p key={i} className="w-fit rounded-full border border-line bg-white px-3 py-1 text-sm">{u}</p>)}
-            {error && (
-              <p role="alert" className="text-sm text-chilli">Genie could not answer. <button className="cursor-pointer underline" onClick={() => regenerate()}>Try again</button></p>
-            )}
-            <div ref={end} />
+      <div className="flex min-h-0 flex-1">
+        <main className="flex min-w-0 flex-1 flex-col">
+          <div className="flex-1 overflow-y-auto px-4 sm:px-6">
+            <div className="mx-auto max-w-2xl space-y-6 py-6" aria-live="polite">
+              {!messages.length && (
+                <div className="pt-[6dvh]">
+                  <h2 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">What would you like to eat?</h2>
+                  <p className="mt-2 text-muted sm:text-lg">Ask in English or Hinglish. Genie keeps to your diet, allergies and budget.</p>
+                  <div className="mt-8 grid gap-3 sm:grid-cols-2">
+                    {IDEAS.map(({ icon: Icon, text }) => (
+                      <button key={text} className="card flex cursor-pointer items-center gap-3 p-4 text-left font-medium transition-colors hover:border-leaf hover:bg-leaf-soft" onClick={() => send(text)}>
+                        <Icon className="size-5 shrink-0 text-leaf" />{text}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {messages.map((m) => <ChatMessage key={m.id} message={m} busy={busy} onSend={send} />)}
+              {status === "submitted" && (
+                <p className="flex items-center gap-2 text-sm text-muted"><Sparkles className="size-4 text-leaf" />Genie is thinking
+                  <span className="blink flex gap-1" aria-hidden><span className="size-1 rounded-full bg-muted" /><span className="size-1 rounded-full bg-muted" /><span className="size-1 rounded-full bg-muted" /></span>
+                </p>
+              )}
+              {awaitingYes && (
+                <div className="rise flex flex-wrap gap-3">
+                  <button className="btn" onClick={() => send("Yes, place the order")}>Yes, order it</button>
+                  <button className="btn-quiet" onClick={() => send("No, don't order yet")}>Not yet</button>
+                </div>
+              )}
+              {updates.map((u, i) => <p key={i} className="rise flex w-fit items-center gap-2 rounded-xl bg-leaf-soft px-3.5 py-2 text-sm font-medium text-leaf-deep"><Bike className="size-4" />{u}</p>)}
+              {error && (
+                <p role="alert" className="flex flex-wrap items-center gap-x-3 rounded-xl bg-chilli-soft px-4 py-3 text-sm text-chilli">Genie could not answer just now.
+                  <button className="cursor-pointer font-semibold underline underline-offset-4" onClick={() => regenerate()}>Try again</button>
+                </p>
+              )}
+              <div ref={end} />
+            </div>
           </div>
-          <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (!busy) send(input); }}>
-            <input className="field" value={input} onChange={(e) => setInput(e.target.value)} aria-label="Message Genie" placeholder="Paneer biryani for two…" maxLength={1000} />
-            {voice.supported && (
-              <button type="button" className="btn-quiet" onClick={voice.toggle} aria-pressed={voice.listening} disabled={busy}>{voice.listening ? "Listening…" : "Speak"}</button>
-            )}
-            {busy ? <button type="button" className="btn-quiet" onClick={stop}>Stop</button> : <button className="btn" disabled={!input.trim()}>Send</button>}
-          </form>
+
+          <div className="px-4 pb-4 sm:px-6">
+            <div className="mx-auto max-w-2xl">
+              {(count > 0 || order) && (
+                <button className="mb-3 flex w-full cursor-pointer items-center gap-3 rounded-xl bg-leaf-deep px-4 py-3 text-left text-sm font-semibold text-white lg:hidden" onClick={() => setCartOpen(true)}>
+                  {count > 0 ? <><ShoppingBag className="size-5" />{count} {count === 1 ? "item" : "items"}, ₹{cart!.total}<span className="ml-auto">View cart</span></>
+                    : <><Bike className="size-5" />{STATUS_TEXT[order!.status]}<span className="ml-auto">Track</span></>}
+                </button>
+              )}
+              <form className="flex items-center gap-1 rounded-2xl border border-line bg-white p-1.5 pl-4 shadow-[0_2px_12px_rgb(20_32_26/0.07)] focus-within:border-leaf focus-within:ring-3 focus-within:ring-leaf/15" onSubmit={(e) => { e.preventDefault(); if (!busy) send(input); }}>
+                <input className="min-w-0 flex-1 bg-transparent py-2 text-base outline-none placeholder:text-muted" value={input} onChange={(e) => setInput(e.target.value)} aria-label="Message Genie" placeholder={voice.listening ? "Listening…" : "Paneer biryani for two…"} maxLength={1000} />
+                {voice.supported && (
+                  <button type="button" className={`btn-icon ${voice.listening ? "bg-chilli-soft text-chilli" : ""}`} onClick={voice.toggle} aria-pressed={voice.listening} disabled={busy} aria-label="Speak your order" title="Speak your order"><Mic className="size-5" /></button>
+                )}
+                {busy ? <button type="button" className="btn size-10 shrink-0 p-0" onClick={stop} aria-label="Stop"><Square className="size-4 fill-current" /></button>
+                  : <button className="btn size-10 shrink-0 p-0" disabled={!input.trim()} aria-label="Send"><ArrowUp className="size-5" /></button>}
+              </form>
+            </div>
+          </div>
         </main>
-        <div className="max-h-[40dvh] overflow-y-auto md:max-h-none">
-          {cartError && <p role="alert" className="mb-2 text-sm text-chilli">{cartError}</p>}
-          <CartPanel cart={cart} order={order} busy={busy} onQuantity={changeQuantity} onReview={() => send("Show me the order preview for my cart")} />
-        </div>
+        <aside className="hidden w-[380px] shrink-0 overflow-y-auto border-l border-line bg-mist p-5 lg:block" aria-label="Cart and order">{panel}</aside>
       </div>
+
+      <Sheet open={cartOpen} onClose={() => setCartOpen(false)} title="Cart and order">{panel}</Sheet>
+      <Sheet open={editing} onClose={() => setEditing(false)} title="Your food profile">
+        {editing && (
+          <form onSubmit={saveProfile} className="space-y-5">
+            <ProfileFields value={user} />
+            {profileError && <p role="alert" className="rounded-xl bg-chilli-soft px-4 py-3 text-sm text-chilli">{profileError}</p>}
+            <button className="btn w-full">Save profile</button>
+          </form>
+        )}
+      </Sheet>
     </div>
   );
 }

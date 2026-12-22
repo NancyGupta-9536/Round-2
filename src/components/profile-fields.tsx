@@ -9,31 +9,31 @@ export function ProfileFields({ value }: { value?: Profile }) {
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block text-sm">Diet
+        <label className="block text-sm font-medium">Diet
           <select name="diet" className="field mt-1" defaultValue={value?.diet ?? "veg"}>
             {Object.entries(DIETS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </label>
-        <label className="block text-sm">City
+        <label className="block text-sm font-medium">City
           <select name="city" className="field mt-1" defaultValue={value?.city ?? "Bengaluru"}>
             {CITY_NAMES.map((c) => <option key={c}>{c}</option>)}
           </select>
         </label>
       </div>
-      <fieldset className="text-sm">
+      <fieldset className="text-sm font-medium">
         <legend>Allergies</legend>
         <div className="mt-1 flex flex-wrap gap-2">
           {Object.entries(ALLERGENS).map(([k, v]) => (
-            <label key={k} className="cursor-pointer rounded-full border border-line bg-white px-3 py-1 has-checked:border-chilli has-checked:bg-chilli-soft has-checked:text-chilli has-focus-visible:ring-2 has-focus-visible:ring-leaf">
+            <label key={k} className="cursor-pointer rounded-full border border-line bg-white px-3.5 py-1.5 font-medium transition-colors has-checked:border-chilli has-checked:bg-chilli-soft has-checked:text-chilli has-focus-visible:ring-2 has-focus-visible:ring-leaf">
               <input type="checkbox" name="allergens" value={k} defaultChecked={value?.allergens.includes(k)} className="sr-only" />{v}
             </label>
           ))}
         </div>
       </fieldset>
-      <label className="block text-sm">Delivery address
+      <label className="block text-sm font-medium">Delivery address
         <input name="address" required minLength={3} maxLength={200} className="field mt-1" defaultValue={value?.address} autoComplete="street-address" />
       </label>
-      <label className="block text-sm">Budget per order in ₹ (optional)
+      <label className="block text-sm font-medium">Budget per order in ₹ (optional)
         <input name="budget" type="number" min={1} max={100000} className="field mt-1" defaultValue={value?.budget ?? ""} />
       </label>
     </>

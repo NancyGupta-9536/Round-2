@@ -1,4 +1,5 @@
 import type { DynamicToolUIPart } from "ai";
+import { ChevronDown, CircleAlert, CircleCheck, CirclePause, LoaderCircle } from "lucide-react";
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -46,15 +47,24 @@ function summary(name: string, input: Json, data: Json | null): string {
   }
 }
 
+const PAUSED = new Set(["ACKNOWLEDGEMENT_REQUIRED", "USER_CONFIRMATION_REQUIRED"]);
+
+/** One readable line per tool call. Opening it shows the exact input and output. */
 export function ToolTrace({ part }: { part: DynamicToolUIPart }) {
   const data = toolData(part);
+  const running = part.state === "input-streaming" || part.state === "input-available";
   const failed = part.state === "output-error" || Boolean(data?.error);
+  const paused = PAUSED.has(data?.error?.code);
+  const Icon = running ? LoaderCircle : paused ? CirclePause : failed ? CircleAlert : CircleCheck;
+  const tone = paused ? "text-turmeric-ink" : failed ? "text-chilli" : "text-muted";
   return (
-    <details className="my-1 text-sm">
-      <summary className={`cursor-pointer ${failed ? "text-chilli" : "text-muted"}`}>
-        {part.state === "output-error" ? `${part.toolName} failed` : summary(part.toolName, (part.input ?? {}) as Json, data)}
+    <details className="group text-sm">
+      <summary className={`flex w-fit max-w-full cursor-pointer list-none items-center gap-2 rounded-lg py-1 pr-2 hover:text-ink ${tone}`}>
+        <Icon className={`size-4 shrink-0 ${running ? "animate-spin" : failed ? "" : "text-leaf"}`} />
+        <span className="min-w-0">{part.state === "output-error" ? `${part.toolName} failed` : summary(part.toolName, (part.input ?? {}) as Json, data)}</span>
+        <ChevronDown className="size-3.5 shrink-0 transition-transform group-open:rotate-180" />
       </summary>
-      <pre className="mt-1 max-h-56 overflow-auto rounded-lg border border-line bg-white p-3 text-xs">
+      <pre className="mb-2 mt-1 max-h-64 overflow-auto rounded-xl bg-mist p-3 font-mono text-xs">
         {part.toolName}({JSON.stringify(part.input ?? {}, null, 2)}){data && `\n\n${JSON.stringify(data, null, 2)}`}
       </pre>
     </details>
