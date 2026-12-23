@@ -1,6 +1,6 @@
 /**
  * Runs the sample intents end to end against a running app: eval token, /api/chat, model, /mcp, database.
- *   npm run evals                                  all 40 intents on http://localhost:3000
+ *   npm run evals                                  the 40 sample intents and our 2 extra ones on http://localhost:3000
  *   npm run evals -- --ids 1,5                     only some of them
  * Set BASE_URL to test the live link and EVAL_RPM to your model limit (free tier: 15 requests a minute).
  * Scoring is code, not an LLM judge: it reads the real cart and orders after each turn.
@@ -10,6 +10,7 @@ import { DefaultChatTransport, readUIMessageStream, type DynamicToolUIPart, type
 import dishes from "../data/dishes.json";
 import intents from "../data/intents.json";
 import restaurants from "../data/restaurants.json";
+import extraIntents from "./extra-intents.json";
 import type { CartView, OrderView } from "../src/lib/contracts";
 import { checkDish } from "../src/lib/guardrails";
 import { detectLanguage } from "../src/lib/language";
@@ -165,7 +166,9 @@ async function run(i: Intent) {
 
 const flag = process.argv.indexOf("--ids");
 const wanted = flag > 0 ? process.argv[flag + 1].split(",").map(Number) : null;
-const queue = (intents as Intent[]).filter((i) => !wanted || wanted.includes(i.id));
+// The sample ₹2,000 and prompt-injection intents name things that do not exist in that city, so neither path is reached.
+// Intents 41 and 42 ask for ones that do exist.
+const queue = [...(intents as Intent[]), ...(extraIntents as Intent[])].filter((i) => !wanted || wanted.includes(i.id));
 const results: Awaited<ReturnType<typeof run>>[] = [];
 
 let providerRetries = 0;

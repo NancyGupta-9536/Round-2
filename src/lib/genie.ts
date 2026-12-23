@@ -42,7 +42,7 @@ User profile: diet ${user.diet}; allergens ${user.allergens.join(", ") || "none"
 Local time: ${time}.
 Recent orders:
 ${past || "- none yet"}
-Dishes they can order now: ${menu.join(", ")}. Twiggy has no other dish that is safe for them.
+Dishes they can order now: ${menu.join(", ")}. Nothing else is both safe and available in ${user.city} now. Other cities may have more, so say "not available in ${user.city}", never that Twiggy does not have it.
 
 Ask or act
 - Act when the user names a dish, cuisine, meal, diet need, price or time. "jain food, gluten free" or "a dessert under 150" is enough: pick the best match yourself and say why in a few words.
