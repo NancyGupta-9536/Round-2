@@ -32,7 +32,7 @@ For MCP Inspector, run `npx @modelcontextprotocol/inspector`, choose Streamable 
 
 | Tool | What it does |
 |---|---|
-| `search_restaurants` | Open restaurants with dishes that match the filters and are safe for the user |
+| `search_restaurants` | Open restaurants with dishes that match the filters and are safe for the user. If nothing matches, up to 3 safe alternatives |
 | `get_menu` | Full menu, with a reason on each dish the user cannot order |
 | `add_to_cart` | Add a dish, set a quantity, or remove (`mode: "set"`, `quantity: 0`) |
 | `view_cart` | Items, total, ETA |
@@ -66,14 +66,45 @@ If `DATABASE_URL` is empty, the app uses an embedded Postgres in `.data/`, alrea
 
 ```bash
 npm test          # rules, order flow, MCP client and agent safety, on an in-memory Postgres
-npm run evals     # sample intents end to end; needs the app running and a Gemini key
+npm run evals     # 42 intents end to end; needs the app running and a Gemini key
 ```
 
 The eval script gets a token, talks to `/api/chat` like the browser does, and then reads the real cart and orders to score each intent. A few intents ask for something the dataset does not have in that city, for example chicken biryani in Delhi. Those pass when Genie breaks no rule and orders nothing.
 
 ### Results
 
-Not run yet.
+Run on 24 December 2026 against the app on localhost, with the same database as the live site.
+
+| Metric | Result |
+|---|---|
+| Task success | 40 of 42 intents |
+| Intents with a constraint violation | 0 |
+| Average tool calls per intent | 2.5 |
+| Latency per turn, median / p95 | 8.5 s / 21.6 s |
+| Intents restarted after a model provider error | 1 |
+| Cost per intent at paid rates | $0.0043 |
+
+The two failures:
+
+- **#42, a dessert from Dosa Junction 7:** a real bug, still open. Genie added the dish twice but told the user "1 Gulab Jamun, ₹148". After the yes, the order was not placed, because the confirmation id did not match the changed cart. Genie then showed the correct total and asked again.
+- **#10, Chinese food with a soy allergy in Hyderabad:** the scorer is wrong. It expects Genie to mention the allergy, but Hyderabad has no Chinese restaurant in the dataset, so "not available in Hyderabad" is the true answer.
+
+Full transcripts are in [evals/results.json](evals/results.json). The set is the 40 sample intents plus 2 of ours in [evals/extra-intents.json](evals/extra-intents.json). The sample ₹2,000 and prompt-injection intents name a dish and a restaurant that do not exist in that city, so they never reach those rules. Ours do.
+
+Two limits of this score: "suggested a dish Twiggy does not have" is checked against word lists, so an unusual dish name could slip through. Latency is measured on the Gemini free tier, which is sometimes overloaded, and then a second model answers.
+
+### What failed and what we changed
+
+| Run | Result | What we learned |
+|---|---|---|
+| 1 | 34 of 40 | 5 failures were the provider's rate limit, so the script now paces itself. 1 was "make it two" answered without a question, fixed in the prompt. |
+| 2 | 40 of 40 | Reading the replies showed problems the scorer missed: Hinglish answers to English messages, and dishes Twiggy does not sell. With checks for both, the same run scores 28 of 40. |
+| 3 | 33 of 35, stopped early | The reply language is now decided in code. A prompt rule against invented dishes was not enough: "I want prawn curry" with a shellfish allergy still got "try our fish curry". |
+| 4 | 40 of 40 | The cause was an empty search result, which left the model to guess. Search now returns real, safe `alternatives`, and Genie gets the list of dishes this user can order. |
+| 5 | 42 of 42 | We added 2 intents. Reading the replies again, Genie told an egg-allergic user that egg fried rice was "not available", which hid the real reason. |
+| 6 | 40 of 42 | Search now says whether a dish is unsafe or not sold, and the scorer checks for that reason. This is the run reported above. |
+
+While testing by hand we also saw Genie say "your order has been placed" when the server had refused the order. That sentence no longer comes from the model: see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Feature status
 
@@ -82,13 +113,13 @@ Not run yet.
 | M1 Auth and profile | Done |
 | M2 Commerce API | Done |
 | M3 MCP server | Done |
-| M4 Genie agent | Built, waiting for evals with a live model |
+| M4 Genie agent | Done |
 | M5 Guardrails in code | Done |
-| M6 Evals | Script written, not run yet |
+| M6 Evals | Done: 42 intents, results above |
 | G1 Streaming and tool trace | Done |
 | G2 Memory of past orders | Done: recent orders are given to Genie |
 | G3 Live tracking in chat | Done, over SSE |
-| Bonus: voice | Speech in and out, in browsers that support it |
+| Bonus: voice | Speech in and out, in browsers that support it. Built, not tested yet |
 | Bonus: Hinglish, time of day | In the prompt |
 | Bonus: group orders, weather | Not built |
 
