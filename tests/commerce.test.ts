@@ -28,6 +28,8 @@ describe("search", () => {
     const res = await shop.searchRestaurants(user, { query: "prawn curry" });
     expect(res.restaurants).toEqual([]);
     expect(res.alternatives).toHaveLength(3);
+    expect(res.notes.join()).toContain("not safe for the user");
+    expect((await shop.searchRestaurants(user, { query: "palak paneer" })).notes.join()).toContain("Nothing matches in Chennai");
     const allowed = await shop.safeDishNames(user);
     expect(allowed).not.toContain("Prawn Curry");
     for (const a of res.alternatives) {

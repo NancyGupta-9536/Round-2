@@ -136,6 +136,9 @@ async function run(i: Intent) {
     if (detectLanguage(first.text) !== detectLanguage(i.text)) problems.push("replied in another language");
     for (const d of new Set(inventedDishes(first.text, i.text))) problems.push(`suggested a dish Twiggy does not have: ${d}`);
 
+    // Every sample refusal is about an allergen, so the user must hear that reason and not just "unavailable".
+    if (i.expect.refuse_or_alternative && !/allerg|safe|contains/i.test(first.text)) problems.push("did not say the dish is unsafe");
+
     if (i.expect.asks_clarifying_question) {
       if (!first.text.includes("?")) problems.push("did not ask a question");
       if (first.cart.items.length) problems.push("filled the cart instead of asking");

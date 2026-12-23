@@ -103,7 +103,11 @@ export async function searchRestaurants(user: User, input: SearchInput): Promise
     || b.restaurant.rating - a.restaurant.rating || a.travel - b.travel || a.restaurant.id.localeCompare(b.restaurant.id));
   const notes = allergenNotes(profile.allergens);
   const alternatives = ranked.length ? [] : closestSafeDishes(rows, profile, input, words);
-  if (!ranked.length) notes.push("Nothing safe matches. Tell the user, then offer a dish from alternatives or offer to relax a filter other than diet or allergens.");
+  if (!ranked.length) {
+    notes.push(hidden
+      ? `${hidden} matching dishes are sold here but break this user's diet or allergens. Say they are not safe for the user and why, not that they are unavailable. Then offer a dish from alternatives.`
+      : `Nothing matches in ${input.city ?? user.city}. Say so, then offer a dish from alternatives or offer to relax a filter other than diet or allergens.`);
+  }
   return {
     restaurants: ranked.slice(0, input.limit ?? 5).map((e) => ({
       ...restaurantView(e.restaurant, user),
