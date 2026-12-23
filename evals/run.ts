@@ -56,8 +56,11 @@ function feasible(i: Intent) {
 
 const DISH_PHRASE = /\b(?:chicken|veg|vegetable|paneer|fish|egg|prawn|mutton|mushroom|aloo)\s+(?:fried rice|curry|pulao|biryani|noodles|tikka|korma|momos?|roll|soup|salad)\b|\bmomos?\b/gi;
 
+/** Common dishes a model knows but Twiggy does not sell. Written for the evals only: Genie never sees this list. */
+const NOT_SOLD = /\b(?:palak paneer|shahi paneer|matar paneer|paneer tikka masala|malai kofta|dal tadka|dal fry|rajma(?: chawal)?|tandoori chicken|chicken 65|chicken tikka masala|chilli chicken|samosas?|naan|poha|uttapam|jalebi|kheer|kulfi|gajar (?:ka )?halwa|ice cream|spring rolls?|hot and sour soup|sweet corn soup|pizza|burgers?|pasta|sandwich(?:es)?|falooda|curd rice|prawn biryani|fish tikka|chowmein)\b/gi;
+
 /** Dishes Genie names that exist nowhere on Twiggy, ignoring those the user named first. */
-const inventedDishes = (reply: string, asked: string) => (reply.match(DISH_PHRASE) ?? [])
+const inventedDishes = (reply: string, asked: string) => [...(reply.match(DISH_PHRASE) ?? []), ...(reply.match(NOT_SOLD) ?? [])]
   .map((d) => d.toLowerCase())
   .filter((d) => !asked.toLowerCase().includes(d) && !dishes.some((x) => x.name.toLowerCase().includes(d)));
 

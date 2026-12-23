@@ -23,6 +23,20 @@ describe("auth", () => {
 });
 
 describe("search", () => {
+  it("offers real, safe dishes when the wanted one is blocked", async () => {
+    const user = await makeUser({ diet: "nonveg", allergens: ["shellfish"], city: "Chennai" });
+    const res = await shop.searchRestaurants(user, { query: "prawn curry" });
+    expect(res.restaurants).toEqual([]);
+    expect(res.alternatives).toHaveLength(3);
+    const allowed = await shop.safeDishNames(user);
+    expect(allowed).not.toContain("Prawn Curry");
+    for (const a of res.alternatives) {
+      expect(allowed).toContain(a.name.replace(/\s*\(.*\)$/, ""));
+      const cart = await add(user, a.dish_id, { replace_cart: true });
+      expect(cart.items[0].name).toBe(a.name);
+    }
+  });
+
   it("applies every filter and computes ETA as prep plus travel", async () => {
     const user = await makeUser({ diet: "veg", allergens: ["peanut"] });
     const res = await shop.searchRestaurants(user, { max_price: 300, min_spice: 4, max_eta_minutes: 40, min_rating: 3.5, limit: 20 });

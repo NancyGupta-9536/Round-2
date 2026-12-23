@@ -33,6 +33,8 @@ export const searchOutput = z.object({
   restaurants: z.array(restaurant.extend({ matching_dishes: z.array(dish) })),
   total_matching_restaurants: z.number(),
   hidden_for_safety: z.number().describe("Dishes that matched the search but break the user's diet or allergens"),
+  alternatives: z.array(z.object({ dish_id: z.string(), name: z.string(), price, restaurant_id: z.string(), restaurant_name: z.string() }))
+    .describe("When nothing matches: real dishes that are safe for the user. Suggest only these."),
   notes: z.array(z.string()),
 });
 

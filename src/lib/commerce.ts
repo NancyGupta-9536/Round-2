@@ -37,6 +37,33 @@ function allergenNotes(allergens: string[]) {
     : [];
 }
 
+/** When a search finds nothing, offer real dishes, so that no client has to make one up. */
+function closestSafeDishes(rows: { dishes: Dish; restaurants: Restaurant }[], profile: Pick<User, "diet" | "allergens">, input: SearchInput, words: string[]) {
+  const wanted = (d: Dish) => words.filter((w) => d.name.toLowerCase().includes(w)).length;
+  const cuisines = new Set(rows.filter(({ dishes: d }) => words.length && wanted(d) === words.length).map((r) => r.restaurants.cuisine));
+  const score = ({ dishes: d, restaurants: r }: (typeof rows)[number]) => wanted(d) * 2 + Number(cuisines.has(r.cuisine));
+  const names = new Set<string>();
+  return rows
+    .filter(({ dishes: d, restaurants: r }) => r.isOpen && !checkDish(d, profile).length
+      && (!input.veg_only || d.vegType === "veg") && (input.max_price === undefined || d.price <= input.max_price))
+    .sort((a, b) => score(b) - score(a) || b.dishes.rating - a.dishes.rating || a.dishes.id.localeCompare(b.dishes.id))
+    .filter(({ dishes: d }) => !names.has(baseName(d)) && names.add(baseName(d)))
+    .slice(0, 3)
+    .map(({ dishes: d, restaurants: r }) => ({ dish_id: d.id, name: d.name, price: d.price, restaurant_id: r.id, restaurant_name: r.name }));
+}
+
+/** "Masala Dosa (Regular)" and "Masala Dosa (Large)" are one dish to a person. */
+const baseName = (d: Pick<Dish, "name">) => d.name.replace(/\s*\(.*\)$/, "");
+
+/** Every dish this user can order right now, by name. Genie may suggest only these. */
+export async function safeDishNames(user: User) {
+  const db = await getDb();
+  const rows = await db.select({ name: dishes.name, vegType: dishes.vegType, jainFriendly: dishes.jainFriendly, allergens: dishes.allergens })
+    .from(dishes).innerJoin(restaurants, eq(dishes.restaurantId, restaurants.id))
+    .where(and(eq(restaurants.city, user.city), eq(restaurants.isOpen, true)));
+  return [...new Set(rows.filter((d) => !checkDish(d, user).length).map(baseName))].sort();
+}
+
 export async function searchRestaurants(user: User, input: SearchInput): Promise<z.infer<typeof searchOutput>> {
   const db = await getDb();
   const rows = await db.select().from(dishes)
@@ -75,13 +102,14 @@ export async function searchRestaurants(user: User, input: SearchInput): Promise
     Number(b.restaurant.isOpen) - Number(a.restaurant.isOpen)
     || b.restaurant.rating - a.restaurant.rating || a.travel - b.travel || a.restaurant.id.localeCompare(b.restaurant.id));
   const notes = allergenNotes(profile.allergens);
-  if (!ranked.length) notes.push("Nothing safe matches. Tell the user, then offer to relax a filter other than diet or allergens.");
+  const alternatives = ranked.length ? [] : closestSafeDishes(rows, profile, input, words);
+  if (!ranked.length) notes.push("Nothing safe matches. Tell the user, then offer a dish from alternatives or offer to relax a filter other than diet or allergens.");
   return {
     restaurants: ranked.slice(0, input.limit ?? 5).map((e) => ({
       ...restaurantView(e.restaurant, user),
       matching_dishes: e.dishes.sort((a, b) => b.rating - a.rating || a.price - b.price).slice(0, 5).map((d) => dishView(d, e.travel)),
     })),
-    total_matching_restaurants: ranked.length, hidden_for_safety: hidden, notes,
+    total_matching_restaurants: ranked.length, hidden_for_safety: hidden, alternatives, notes,
   };
 }
 
