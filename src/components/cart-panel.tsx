@@ -2,23 +2,26 @@ import { Clock, Minus, Plus, ShoppingBag, Trash2, TriangleAlert } from "lucide-r
 import { STATUS_TEXT } from "@/lib/client";
 import type { CartView, OrderView } from "@/lib/contracts";
 import { LIFECYCLE } from "@/lib/simulator";
+import { GroupShare } from "./group-share";
 
 type Props = {
   cart: CartView | null; order: OrderView | null; busy: boolean; error: string;
   onQuantity: (dishId: string, quantity: number) => void; onReview: () => void;
+  groupId: string | null; onGroup: (open: boolean) => void;
 };
 
-export function CartPanel({ cart, order, busy, error, onQuantity, onReview }: Props) {
+export function CartPanel({ cart, order, busy, error, onQuantity, onReview, groupId, onGroup }: Props) {
   return (
     <div className="space-y-4">
       {error && <p role="alert" className="rounded-xl bg-chilli-soft px-4 py-3 text-sm text-chilli">{error}</p>}
       <Cart cart={cart} busy={busy} onQuantity={onQuantity} onReview={onReview} />
+      {(groupId || Boolean(cart?.items.length)) && <GroupShare groupId={groupId} busy={busy} onGroup={onGroup} />}
       {order && <Tracker order={order} />}
     </div>
   );
 }
 
-function Cart({ cart, busy, onQuantity, onReview }: Omit<Props, "order" | "error">) {
+function Cart({ cart, busy, onQuantity, onReview }: Omit<Props, "order" | "error" | "groupId" | "onGroup">) {
   if (!cart?.items.length) {
     return (
       <section className="card flex flex-col items-center px-6 py-10 text-center">
@@ -33,13 +36,13 @@ function Cart({ cart, busy, onQuantity, onReview }: Omit<Props, "order" | "error
       <h2 className="text-lg font-bold tracking-tight">Your cart</h2>
       <p className="text-sm text-muted">{cart.restaurant_name}</p>
       <ul className="mt-4 space-y-4">
-        {cart.items.map((i) => (
-          <li key={i.dish_id} className="flex items-start gap-3">
+        {cart.items.map((i, n) => (
+          <li key={n} className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <p className="font-medium leading-snug">{i.name}</p>
               <p className="text-sm tabular-nums text-muted">₹{i.unit_price} each</p>
             </div>
-            <div className="flex items-center rounded-xl border border-line">
+            {i.added_by ? <p className="max-w-28 rounded-lg bg-leaf-soft px-2.5 py-1 text-sm font-medium break-words text-leaf-deep">{i.quantity} for {i.added_by}</p> : <div className="flex items-center rounded-xl border border-line">
               <button className="flex size-9 cursor-pointer items-center justify-center text-leaf disabled:opacity-40" disabled={busy} onClick={() => onQuantity(i.dish_id, i.quantity - 1)} aria-label={i.quantity === 1 ? `Remove ${i.name}` : `One less ${i.name}`}>
                 {i.quantity === 1 ? <Trash2 className="size-4" /> : <Minus className="size-4" />}
               </button>
@@ -47,7 +50,7 @@ function Cart({ cart, busy, onQuantity, onReview }: Omit<Props, "order" | "error
               <button className="flex size-9 cursor-pointer items-center justify-center text-leaf disabled:opacity-40" disabled={busy} onClick={() => onQuantity(i.dish_id, i.quantity + 1)} aria-label={`One more ${i.name}`}>
                 <Plus className="size-4" />
               </button>
-            </div>
+            </div>}
           </li>
         ))}
       </ul>

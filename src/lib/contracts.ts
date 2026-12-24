@@ -56,10 +56,12 @@ export const addToCartInput = z.object({
   replace_cart: z.boolean().default(false).describe("Empty the cart first. Needed to switch restaurant."),
 });
 
+const addedBy = z.string().optional().describe("The friend who added this in a group order. Missing for the user's own dishes.");
+
 export const cartOutput = z.object({
   restaurant_id: z.string().nullable(), restaurant_name: z.string().nullable(),
   items: z.array(z.object({
-    dish_id: z.string(), name: z.string(), quantity: z.number(), unit_price: price, line_total: price,
+    dish_id: z.string(), name: z.string(), quantity: z.number(), unit_price: price, line_total: price, added_by: addedBy,
   })),
   total: price, eta_minutes: z.number().nullable(), notes: z.array(z.string()),
 });
@@ -82,7 +84,7 @@ export const orderInput = z.object({ order_id: z.string().max(50) });
 export const trackInput = z.object({ order_id: z.string().max(50).optional().describe("Defaults to the latest order") });
 export const orderOutput = z.object({
   order_id: z.string(), status, restaurant_id: z.string(), restaurant_name: z.string(),
-  items: z.array(z.object({ dish_id: z.string(), name: z.string(), quantity: z.number(), unit_price: price })),
+  items: z.array(z.object({ dish_id: z.string(), name: z.string(), quantity: z.number(), unit_price: price, added_by: addedBy })),
   total: price, delivery_address: z.string(), eta_minutes: z.number(), placed_at: z.string(),
   history: z.array(z.object({ status, at: z.string() })), can_cancel: z.boolean(),
 });

@@ -35,6 +35,8 @@ export function defaultModel(): LanguageModel {
 export function instructions(user: User, pastOrders: OrderView[], menu: string[], language: Language, now = new Date()) {
   const time = now.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", hour: "numeric", minute: "2-digit" });
   const past = pastOrders.filter((o) => o.status !== "CANCELLED").slice(0, 5)
+    // Friends' dishes from group orders are not this user's taste, and may be unsafe for them.
+    .map((o) => ({ ...o, items: o.items.filter((i) => !i.added_by) })).filter((o) => o.items.length)
     .map((o) => `- ${o.restaurant_name} (${o.restaurant_id}): ${o.items.map((i) => `${i.quantity} x ${i.name} (${i.dish_id})`).join(", ")}`).join("\n");
   return `You are Genie, the ordering assistant of Twiggy, an Indian food delivery app. You act only through the tools.
 
@@ -55,6 +57,7 @@ Ordering
 - Never call place_order in the turn that made the preview. Call it only after the user answers yes.
 - If the preview says needs_acknowledgement, tell the user why. If place_order returns ACKNOWLEDGEMENT_REQUIRED, ask again naming the exact total, and pass acknowledged_total only after a second yes.
 - For edits, use mode "set" for a new quantity and quantity 0 to remove. For a swap, find the replacement at the same restaurant with get_menu, add it, then remove the old dish. Preview again after every change.
+- In a group order some cart items have added_by. Friends add those by link and they are already checked for that friend's diet and allergens. Show whose dish each one is. You cannot change them.
 - If the cart already holds dishes the user did not mention in this chat, ask before replacing them.
 
 Safety

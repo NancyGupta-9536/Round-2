@@ -4,7 +4,7 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type DynamicToolUIPart } from "ai";
 import { ArrowUp, Bike, IndianRupee, Leaf, LogOut, MapPin, Mic, Repeat2, ShieldAlert, ShoppingBag, Sparkles, Flame, IceCreamCone, Square, SquarePen, UserRound } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { STATUS_TEXT, api, type Profile } from "@/lib/client";
+import { STATUS_TEXT, api, poll, type Profile } from "@/lib/client";
 import type { CartView, OrderView } from "@/lib/contracts";
 import { REFUSED } from "@/lib/order-truth";
 import { CartPanel } from "./cart-panel";
@@ -29,6 +29,7 @@ export function Genie({ user, onUser }: { user: Profile; onUser: (u: Profile | n
   const [input, setInput] = useState("");
   const [cart, setCart] = useState<CartView | null>(null);
   const [order, setOrder] = useState<OrderView | null>(null);
+  const [groupId, setGroupId] = useState<string | null>(null);
   const [updates, setUpdates] = useState<string[]>([]);
   const [cartError, setCartError] = useState("");
   const [editing, setEditing] = useState(false);
@@ -46,7 +47,10 @@ export function Genie({ user, onUser }: { user: Profile; onUser: (u: Profile | n
   const voice = useVoice((text) => { spoken.current = true; send(text); });
 
   const refresh = useCallback(async () => {
-    const [c, o] = await Promise.all([api<CartView>("/api/cart"), api<{ orders: OrderView[] }>("/api/orders")]);
+    const [c, o, g] = await Promise.all([
+      api<CartView>("/api/cart"), api<{ orders: OrderView[] }>("/api/orders"), api<{ group_id: string | null }>("/api/group"),
+    ]);
+    setGroupId(g.group_id);
     setCart(c);
     setOrder(o.orders[0] ?? null);
   }, []);
@@ -55,6 +59,9 @@ export function Genie({ user, onUser }: { user: Profile; onUser: (u: Profile | n
   const tools = messages.flatMap((m) => m.parts.filter((p): p is DynamicToolUIPart => p.type === "dynamic-tool"));
   const finished = tools.filter((p) => p.state === "output-available").length;
   useEffect(() => { refresh().catch(() => setCartError("Could not load the cart.")); }, [refresh, finished]);
+
+  // Friends change the cart from their own phones.
+  useEffect(() => groupId ? poll(() => { refresh().catch(() => {}); }, 4000) : undefined, [groupId, refresh]);
 
   // Live order status, pushed by the server.
   const trackedId = order && !isOver(order) ? order.order_id : null;
@@ -94,6 +101,16 @@ export function Genie({ user, onUser }: { user: Profile; onUser: (u: Profile | n
     }
   }
 
+  async function changeGroup(open: boolean) {
+    setCartError("");
+    try {
+      setGroupId((await api<{ group_id: string | null }>("/api/group", undefined, open ? "POST" : "DELETE")).group_id);
+      await refresh();
+    } catch (e) {
+      setCartError((e as Error).message);
+    }
+  }
+
   async function saveProfile(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     try {
@@ -107,7 +124,7 @@ export function Genie({ user, onUser }: { user: Profile; onUser: (u: Profile | n
 
   const count = cart?.items.reduce((n, i) => n + i.quantity, 0) ?? 0;
   const panel = (
-    <CartPanel cart={cart} order={order} busy={busy} error={cartError} onQuantity={changeQuantity}
+    <CartPanel cart={cart} order={order} busy={busy} error={cartError} onQuantity={changeQuantity} groupId={groupId} onGroup={changeGroup}
       onReview={() => { setCartOpen(false); send("Show me the order preview for my cart"); }} />
   );
   const facts = [

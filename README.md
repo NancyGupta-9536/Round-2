@@ -41,6 +41,10 @@ For MCP Inspector, run `npx @modelcontextprotocol/inspector`, choose Streamable 
 | `track_order` | Status and history |
 | `cancel_order` | Works until the kitchen starts preparing |
 
+## Group orders
+
+Add a dish, then choose **Order with friends** under the cart and share the link. A friend enters a name, diet and allergies, and picks dishes from the same restaurant. Their dishes appear in your cart with their name. Only you can place the order, and if a friend changes something after the preview you are asked to confirm again.
+
 ## Run it locally
 
 Needs Node 22.
@@ -121,7 +125,8 @@ While testing by hand we also saw Genie say "your order has been placed" when th
 | G3 Live tracking in chat | Done, over SSE |
 | Bonus: voice | Speech in and out, in browsers that support it. Built, not tested yet |
 | Bonus: Hinglish, time of day | In the prompt |
-| Bonus: group orders, weather | Not built |
+| Bonus: group orders by shared link | Done: friends add dishes without an account, each checked against their own diet and allergens |
+| Bonus: weather | Not built |
 
 ## AI usage log
 

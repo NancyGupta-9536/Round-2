@@ -72,7 +72,7 @@ export const confirmations = pgTable("confirmations", {
   usedAt: timestamp("used_at", { withTimezone: true }),
 }, (t) => [index("confirmations_user_idx").on(t.userId)]);
 
-export type OrderLine = { dish_id: string; name: string; quantity: number; unit_price: number };
+export type OrderLine = { dish_id: string; name: string; quantity: number; unit_price: number; added_by?: string };
 
 export const orders = pgTable("orders", {
   id: text("id").primaryKey(),
@@ -89,6 +89,36 @@ export const orders = pgTable("orders", {
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
 }, (t) => [index("orders_user_placed_idx").on(t.userId, t.placedAt)]);
 
+/** A cart shared by link. The random id is the only thing a friend needs, so it is as long as a session token. */
+export const groups = pgTable("groups", {
+  id: text("id").primaryKey(),
+  hostId: uuid("host_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  restaurantId: text("restaurant_id").notNull().references(() => restaurants.id),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  orderId: text("order_id").references(() => orders.id),
+}, (t) => [index("groups_host_idx").on(t.hostId)]);
+
+/** Friends have no account. Each brings their own diet and allergens, and their id is their secret. */
+export const groupMembers = pgTable("group_members", {
+  id: text("id").primaryKey(),
+  groupId: text("group_id").notNull().references(() => groups.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  diet: text("diet", { enum: ["veg", "jain", "eggetarian", "nonveg"] }).notNull(),
+  allergens: text("allergens").array().notNull(),
+}, (t) => [index("group_members_group_idx").on(t.groupId)]);
+
+export const groupItems = pgTable("group_items", {
+  memberId: text("member_id").notNull().references(() => groupMembers.id, { onDelete: "cascade" }),
+  dishId: text("dish_id").notNull().references(() => dishes.id),
+  quantity: integer("quantity").notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.memberId, t.dishId] }),
+  check("group_items_quantity_positive", sql`${t.quantity} > 0`),
+]);
+
+export type Group = typeof groups.$inferSelect;
+export type GroupMember = typeof groupMembers.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type Restaurant = typeof restaurants.$inferSelect;
 export type Dish = typeof dishes.$inferSelect;

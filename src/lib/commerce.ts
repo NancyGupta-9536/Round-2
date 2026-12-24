@@ -3,8 +3,8 @@ import { and, asc, desc, eq, gt, isNull } from "drizzle-orm";
 import type { z } from "zod";
 import { getDb, type Db } from "@/db";
 import {
-  cartItems, carts, confirmations, dishes, orders, restaurants,
-  type Dish, type Order, type Restaurant, type User,
+  cartItems, carts, confirmations, dishes, groupItems, groupMembers, groups, orders, restaurants,
+  type Dish, type GroupMember, type Order, type Restaurant, type User,
 } from "@/db/schema";
 import type {
   CartView, OrderView, PreviewView, SearchInput, addToCartInput, menuOutput, placeOrderInput, searchOutput,
@@ -16,8 +16,9 @@ import { canCancel, orderStatus, statusHistory } from "./simulator";
 
 export const CONFIRMATION_TTL_MS = 10 * 60_000;
 
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
-type Line = { dish: Dish; quantity: number };
+export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+/** `member` is the friend who added the dish in a group order. Without one, the dish is for the user. */
+type Line = { dish: Dish; quantity: number; member?: GroupMember };
 
 const restaurantView = (r: Restaurant, user: User) => ({
   restaurant_id: r.id, name: r.name, city: r.city, cuisine: r.cuisine, description: safeDescription(r),
@@ -133,46 +134,61 @@ export async function getMenu(user: User, restaurantId: string): Promise<z.infer
   };
 }
 
-function assertCanServe(r: Restaurant, user: User) {
+export function assertCanServe(r: Restaurant, user: User) {
   if (!r.isOpen) throw new AppError("RESTAURANT_CLOSED", `${r.name} is closed and cannot take orders.`);
   if (r.city !== user.city) throw new AppError("NOT_DELIVERABLE", `${r.name} is in ${r.city} and cannot deliver to ${user.city}.`);
 }
 
-function assertAllowed(dish: Dish, user: User) {
-  const [violation] = checkDish(dish, user);
+/** Checks a dish against the person who will eat it: the user, or the friend who added it. */
+export function assertAllowed(dish: Dish, eater: Pick<User, "diet" | "allergens">) {
+  const [violation] = checkDish(dish, eater);
   if (violation) throw new AppError(violation.code, `${dish.name} is blocked: ${violation.reason}. Offer a safe alternative.`);
 }
 
 /** Creates the user's cart row if needed and locks it, so concurrent cart and order writes run one at a time. */
-async function lockCart(tx: Tx, userId: string) {
+export async function lockCart(tx: Tx, userId: string) {
   await tx.insert(carts).values({ userId }).onConflictDoNothing();
   const [cart] = await tx.select().from(carts).where(eq(carts.userId, userId)).for("update");
   return cart;
 }
 
-async function readCart(db: Db | Tx, userId: string) {
+/** The host's open group order, if any. */
+export async function activeGroup(db: Db | Tx, hostId: string) {
+  const [group] = await db.select().from(groups).where(and(
+    eq(groups.hostId, hostId), isNull(groups.closedAt), isNull(groups.orderId), gt(groups.expiresAt, new Date())));
+  return group;
+}
+
+/** The user's dishes plus those of friends in an open group order. Every later step works on this one list. */
+export async function readCart(db: Db | Tx, userId: string) {
   const rows = await db.select().from(cartItems)
     .innerJoin(dishes, eq(cartItems.dishId, dishes.id))
     .innerJoin(restaurants, eq(dishes.restaurantId, restaurants.id))
     .where(eq(cartItems.userId, userId)).orderBy(asc(dishes.id));
-  return {
-    restaurant: rows[0]?.restaurants ?? null,
-    lines: rows.map((r): Line => ({ dish: r.dishes, quantity: r.cart_items.quantity })),
-  };
+  const lines = rows.map((r): Line => ({ dish: r.dishes, quantity: r.cart_items.quantity }));
+  const group = await activeGroup(db, userId);
+  if (!group) return { restaurant: rows[0]?.restaurants ?? null, lines, group };
+  const [restaurant] = await db.select().from(restaurants).where(eq(restaurants.id, group.restaurantId));
+  const shared = await db.select().from(groupItems)
+    .innerJoin(groupMembers, eq(groupItems.memberId, groupMembers.id))
+    .innerJoin(dishes, eq(groupItems.dishId, dishes.id))
+    .where(eq(groupMembers.groupId, group.id)).orderBy(asc(groupMembers.name), asc(groupMembers.id), asc(dishes.id));
+  lines.push(...shared.map((r): Line => ({ dish: r.dishes, quantity: r.group_items.quantity, member: r.group_members })));
+  return { restaurant, lines, group };
 }
 
 const totalOf = (lines: Line[]) => lines.reduce((sum, l) => sum + l.dish.price * l.quantity, 0);
 /** Dishes cook in parallel, so the slowest one decides. */
 const etaOf = (lines: Line[], r: Restaurant, user: User) => Math.max(...lines.map((l) => l.dish.prepMinutes)) + travelMinutes(r, user);
 
-function cartView({ restaurant, lines }: Awaited<ReturnType<typeof readCart>>, user: User): CartView {
+function cartView({ restaurant, lines }: Pick<Awaited<ReturnType<typeof readCart>>, "restaurant" | "lines">, user: User): CartView {
   const total = totalOf(lines);
   return {
     restaurant_id: restaurant?.id ?? null, restaurant_name: restaurant?.name ?? null,
-    items: lines.map(({ dish, quantity }) => ({
-      dish_id: dish.id, name: dish.name, quantity, unit_price: dish.price, line_total: dish.price * quantity,
+    items: lines.map(({ dish, quantity, member }) => ({
+      dish_id: dish.id, name: dish.name, quantity, unit_price: dish.price, line_total: dish.price * quantity, added_by: member?.name,
     })),
-    total, eta_minutes: restaurant ? etaOf(lines, restaurant, user) : null,
+    total, eta_minutes: restaurant && lines.length ? etaOf(lines, restaurant, user) : null,
     notes: user.budget !== null && total > user.budget ? [`Cart is above the ₹${user.budget} budget.`] : [],
   };
 }
@@ -184,7 +200,7 @@ export async function viewCart(user: User) {
 export async function addToCart(user: User, input: z.infer<typeof addToCartInput>) {
   const db = await getDb();
   return db.transaction(async (tx) => {
-    const cart = await lockCart(tx, user.id);
+    await lockCart(tx, user.id);
     const [row] = await tx.select().from(dishes).innerJoin(restaurants, eq(dishes.restaurantId, restaurants.id))
       .where(eq(dishes.id, input.dish_id.toUpperCase()));
     if (!row) throw new AppError("NOT_FOUND", `No dish with id ${input.dish_id}.`);
@@ -197,7 +213,11 @@ export async function addToCart(user: User, input: z.infer<typeof addToCartInput
     } else {
       assertCanServe(restaurant, user);
       assertAllowed(dish, user);
-      const other = cart.restaurantId && cart.restaurantId !== restaurant.id;
+      const before = await readCart(tx, user.id);
+      const other = before.restaurant && before.restaurant.id !== restaurant.id;
+      if (other && before.group) {
+        throw new AppError("GROUP_OPEN", "Friends are ordering from the current restaurant. The user must stop the group order first, in the cart.");
+      }
       if (other && !input.replace_cart) {
         throw new AppError("DIFFERENT_RESTAURANT", "The cart has dishes from another restaurant. Ask the user, then use replace_cart to start over.");
       }
@@ -216,13 +236,13 @@ export async function addToCart(user: User, input: z.infer<typeof addToCartInput
 
 /** Everything the user is agreeing to. If any of it changes, the confirmation no longer matches. */
 const hashCart = (lines: Line[], user: User) => createHash("sha256")
-  .update(JSON.stringify([user.address, user.city, lines.map((l) => [l.dish.id, l.quantity, l.dish.price])])).digest("hex");
+  .update(JSON.stringify([user.address, user.city, lines.map((l) => [l.dish.id, l.quantity, l.dish.price, l.member?.id ?? null])])).digest("hex");
 
 /** Re-checks every rule at preview and again at order time: the profile or a restaurant may have changed since. */
 function assertOrderable({ restaurant, lines }: Awaited<ReturnType<typeof readCart>>, user: User): Restaurant {
-  if (!restaurant) throw new AppError("CART_EMPTY", "The cart is empty.");
+  if (!restaurant || !lines.length) throw new AppError("CART_EMPTY", "The cart is empty.");
   assertCanServe(restaurant, user);
-  lines.forEach((l) => assertAllowed(l.dish, user));
+  lines.forEach((l) => assertAllowed(l.dish, l.member ?? user));
   return restaurant;
 }
 
@@ -275,9 +295,10 @@ export async function placeOrder(user: User, input: z.infer<typeof placeOrderInp
     if (!claimed) throw new AppError("CONFIRMATION_USED", "This confirmation has already been used.");
     const [order] = await tx.insert(orders).values({
       id: `ord_${randomBytes(8).toString("hex")}`, userId: user.id, restaurantId: restaurant.id, confirmationId: conf.id,
-      items: cart.lines.map((l) => ({ dish_id: l.dish.id, name: l.dish.name, quantity: l.quantity, unit_price: l.dish.price })),
+      items: cart.lines.map((l) => ({ dish_id: l.dish.id, name: l.dish.name, quantity: l.quantity, unit_price: l.dish.price, added_by: l.member?.name })),
       total: conf.total, address: `${user.address}, ${user.city}`, etaMinutes: etaOf(cart.lines, restaurant, user), placedAt: now,
     }).returning();
+    if (cart.group) await tx.update(groups).set({ orderId: order.id }).where(eq(groups.id, cart.group.id));
     await tx.delete(cartItems).where(eq(cartItems.userId, user.id));
     await tx.update(carts).set({ restaurantId: null, updatedAt: now }).where(eq(carts.userId, user.id));
     return orderView(order, restaurant.name, now);

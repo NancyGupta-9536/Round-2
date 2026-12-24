@@ -33,8 +33,8 @@ function PreviewCard({ preview }: { preview: PreviewView }) {
       <div className="p-4">
         <p className="text-sm text-muted">{preview.restaurant_name}</p>
         <ul className="mt-2 space-y-1.5">
-          {preview.items.map((i) => (
-            <li key={i.dish_id} className="flex gap-3"><span className="font-semibold tabular-nums text-leaf">{i.quantity} ×</span><span className="flex-1">{i.name}</span><span className="tabular-nums">₹{i.line_total}</span></li>
+          {preview.items.map((i, n) => (
+            <li key={n} className="flex gap-3"><span className="font-semibold tabular-nums text-leaf">{i.quantity} ×</span><span className="flex-1">{i.name}{i.added_by && <span className="text-muted"> for {i.added_by}</span>}</span><span className="tabular-nums">₹{i.line_total}</span></li>
           ))}
         </ul>
         <p className="mt-3 flex items-baseline justify-between border-t border-dashed border-line pt-3 font-bold"><span>Total</span><span className="text-xl tabular-nums">₹{preview.total}</span></p>

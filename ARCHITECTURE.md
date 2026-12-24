@@ -22,6 +22,7 @@ One Next.js app serves all three pieces. `src/lib/commerce.ts` holds every busin
 | `restaurants`, `dishes` | The dataset, with its original ids |
 | `carts`, `cart_items` | One cart per user, one restaurant per cart |
 | `confirmations` | A preview: cart hash, total, expiry, used or not |
+| `groups`, `group_members`, `group_items` | A cart shared by link, the friends in it, and their dishes |
 | `orders` | Placed orders with a snapshot of items and prices. `confirmation_id` is unique |
 
 Every cart, confirmation and order query filters by the user id from the token. No tool or route accepts a user id.
@@ -38,6 +39,16 @@ A prompt can ask a model to wait for a yes, but a model can be talked out of it 
 An external MCP client is trusted to relay the user's yes. In Genie we control the client, so `confirm-gate.ts` goes further: the latest user message must be a clear yes to a preview from an earlier turn, and `acknowledged_total` is dropped until the user has said yes twice.
 
 Whether an order exists is a fact, so the model does not get to state it. After a clear yes, `genie.ts` forces the `place_order` call. If that call is refused, the turn ends and `order-truth.ts` writes the reply. It also corrects a reply that claims an order when no order tool succeeded. We added this after the model told a user "your order has been placed" when the server had refused it.
+
+## Group orders
+
+`readCart` returns the host's dishes plus those of friends in an open group, and the cart view, preview, cart hash and order all use that one list. So the existing rules cover group orders without a second code path:
+
+- Each line is checked against the person who will eat it. A vegetarian host can pay for a friend's chicken, but cannot add it for themselves.
+- A friend's change after the preview changes the hash, so the old confirmation stops working.
+- Friends take the same lock as the host's order. A dish is either in the order the host approved, or refused.
+
+Friends have no account. The link holds a random 128-bit id and expires after 3 hours, and each friend gets a second secret id for their own dishes. The page never shows the host's email, address or budget, or anyone's diet and allergens. Names are limited to two words of letters, because Genie reads them. The pages poll every 4 seconds, which is simple and enough for a few friends.
 
 ## Guardrails
 
