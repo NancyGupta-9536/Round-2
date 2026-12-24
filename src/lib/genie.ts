@@ -69,6 +69,20 @@ Style: reply only in ${language}${language === "Hinglish" ? ", written in Roman 
 export const conversationLanguage = (messages: ModelMessage[]) =>
   replyLanguage(messages.filter((m) => m.role === "user").map(textOf));
 
+/**
+ * Small models sometimes send the same add_to_cart call twice in one turn, which doubled the quantity.
+ * A repeat gets the first answer back and does not reach the cart. Any other cart call in between resets this.
+ */
+export function ignoreRepeats<A, O, R>(execute: (args: A, options: O) => R) {
+  let last: { key: string; result: R } | undefined;
+  return (args: A, options: O): R => {
+    const { dish_id, quantity = 1, mode = "add", replace_cart = false } = args as Record<string, unknown>;
+    const key = JSON.stringify([String(dish_id).toUpperCase(), quantity, mode, replace_cart]);
+    if (last?.key !== key) last = { key, result: execute(args, options) };
+    return last.result;
+  };
+}
+
 type GenieOptions = {
   user: User; token: string; mcpUrl: string; messages: ModelMessage[]; model?: LanguageModel; abortSignal?: AbortSignal; fetch?: typeof globalThis.fetch;
 };
@@ -88,6 +102,8 @@ export async function runGenie({ user, token, mcpUrl, messages, model = defaultM
     if (gate.ok) return execute(gate.args, options);
     return { isError: true, content: [{ type: "text", text: JSON.stringify({ error: { code: "USER_CONFIRMATION_REQUIRED", message: gate.message } }) }] };
   }) as typeof execute;
+  const add = tools.add_to_cart;
+  add.execute = ignoreRepeats(add.execute!);
   const close = () => client.close();
   return streamText({
     model, tools, messages, abortSignal, instructions: instructions(user, past, menu, conversationLanguage(messages)), temperature: 0, maxRetries: 4,

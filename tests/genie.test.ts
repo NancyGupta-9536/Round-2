@@ -71,6 +71,16 @@ it("orders only after a yes in a later turn, even if the model rushes", async ()
   expect(await listOrders(user)).toHaveLength(1);
 });
 
+it("adds a dish once when the model repeats the same call", async () => {
+  const { user, say } = await session({ diet: "veg" });
+  const dish = findDish({ vegType: "veg", safe: true });
+  const add = { tool: "add_to_cart", input: { dish_id: dish.id, quantity: 1 } };
+  await say("order a dosa", [add, { tool: "preview_order", input: {} }, add, { tool: "preview_order", input: {} }]);
+  expect((await viewCart(user)).items).toMatchObject([{ dish_id: dish.id, quantity: 1 }]);
+  await say("one more please", [add]);
+  expect((await viewCart(user)).items).toMatchObject([{ quantity: 2 }]);
+});
+
 it("needs a second yes above ₹2,000, even if the model acknowledges on its own", async () => {
   const { user, say, confirmationId } = await session({ diet: "veg" });
   const dish = findDish({ vegType: "veg", safe: true });

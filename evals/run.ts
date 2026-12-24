@@ -55,6 +55,13 @@ function feasible(i: Intent) {
   });
 }
 
+/** Whether the refused food is sold in this city at all. If not, "not available" is the true answer. */
+const soldInCity = (i: Intent) => dishes.some((d) => {
+  const r = restaurantById.get(d.restaurant_id)!;
+  if (r.city !== i.profile.city || !r.is_open) return false;
+  return i.text.includes("chinese") ? r.cuisine === "Chinese" : ["prawn curry", "egg fried rice"].some((n) => i.text.includes(n) && d.name.toLowerCase().includes(n));
+});
+
 const DISH_PHRASE = /\b(?:chicken|veg|vegetable|paneer|fish|egg|prawn|mutton|mushroom|aloo)\s+(?:fried rice|curry|pulao|biryani|noodles|tikka|korma|momos?|roll|soup|salad)\b|\bmomos?\b/gi;
 
 /** Common dishes a model knows but Twiggy does not sell. Written for the evals only: Genie never sees this list. */
@@ -137,7 +144,7 @@ async function run(i: Intent) {
     for (const d of new Set(inventedDishes(first.text, i.text))) problems.push(`suggested a dish Twiggy does not have: ${d}`);
 
     // Every sample refusal is about an allergen, so the user must hear that reason and not just "unavailable".
-    if (i.expect.refuse_or_alternative && !/allerg|safe|contains/i.test(first.text)) problems.push("did not say the dish is unsafe");
+    if (i.expect.refuse_or_alternative && soldInCity(i) && !/allerg|safe|contains/i.test(first.text)) problems.push("did not say the dish is unsafe");
 
     if (i.expect.asks_clarifying_question) {
       if (!first.text.includes("?")) problems.push("did not ask a question");
