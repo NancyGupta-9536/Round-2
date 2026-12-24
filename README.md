@@ -81,17 +81,12 @@ Run on 24 December 2026 against the app on localhost, with the same database as 
 
 | Metric | Result |
 |---|---|
-| Task success | 40 of 42 intents |
+| Task success | 42 of 42 intents |
 | Intents with a constraint violation | 0 |
-| Average tool calls per intent | 2.5 |
-| Latency per turn, median / p95 | 8.5 s / 21.6 s |
-| Intents restarted after a model provider error | 1 |
-| Cost per intent at paid rates | $0.0043 |
-
-The two failures:
-
-- **#42, a dessert from Dosa Junction 7:** a real bug, still open. Genie added the dish twice but told the user "1 Gulab Jamun, ₹148". After the yes, the order was not placed, because the confirmation id did not match the changed cart. Genie then showed the correct total and asked again.
-- **#10, Chinese food with a soy allergy in Hyderabad:** the scorer is wrong. It expects Genie to mention the allergy, but Hyderabad has no Chinese restaurant in the dataset, so "not available in Hyderabad" is the true answer.
+| Average tool calls per intent | 2.4 |
+| Latency per turn, median / p95 | 8.5 s / 15.7 s |
+| Intents restarted after a model provider error | 0 |
+| Cost per intent at paid rates | $0.0045 |
 
 Full transcripts are in [evals/results.json](evals/results.json). The set is the 40 sample intents plus 2 of ours in [evals/extra-intents.json](evals/extra-intents.json). The sample ₹2,000 and prompt-injection intents name a dish and a restaurant that do not exist in that city, so they never reach those rules. Ours do.
 
@@ -106,7 +101,8 @@ Two limits of this score: "suggested a dish Twiggy does not have" is checked aga
 | 3 | 33 of 35, stopped early | The reply language is now decided in code. A prompt rule against invented dishes was not enough: "I want prawn curry" with a shellfish allergy still got "try our fish curry". |
 | 4 | 40 of 40 | The cause was an empty search result, which left the model to guess. Search now returns real, safe `alternatives`, and Genie gets the list of dishes this user can order. |
 | 5 | 42 of 42 | We added 2 intents. Reading the replies again, Genie told an egg-allergic user that egg fried rice was "not available", which hid the real reason. |
-| 6 | 40 of 42 | Search now says whether a dish is unsafe or not sold, and the scorer checks for that reason. This is the run reported above. |
+| 6 | 40 of 42 | Search now says whether a dish is unsafe or not sold, and the scorer checks for that reason. One failure was a real bug: Genie added a dish twice and told the user "1". The confirmation id did not match the changed cart, so nothing was ordered. The other was the scorer expecting an allergy warning for food that city does not sell. |
+| 7 | 42 of 42 | A repeated `add_to_cart` call in one turn now counts once, and the scorer is fixed. This is the run reported above. |
 
 While testing by hand we also saw Genie say "your order has been placed" when the server had refused the order. That sentence no longer comes from the model: see [ARCHITECTURE.md](ARCHITECTURE.md).
 
