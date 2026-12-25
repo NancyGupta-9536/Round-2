@@ -131,7 +131,7 @@ While testing by hand we also saw Genie say "your order has been placed" when th
 | G1 Streaming and tool trace | Done |
 | G2 Memory of past orders | Done: recent orders are given to Genie |
 | G3 Live tracking in chat | Done, over SSE |
-| Bonus: voice | Speech in and out, in browsers that support it. Speaking an order in Chrome on the live site was checked with a real microphone. Spoken replies were checked only in an automated browser run |
+| Bonus: voice | Speech in and out, in browsers that support it. Checked in Chrome on the live site with a real microphone: the order was heard and Genie answered aloud |
 | Bonus: Hinglish, time of day | In the prompt |
 | Bonus: group orders by shared link | Done: friends add dishes without an account, each checked against their own diet and allergens |
 | Bonus: weather | Not built |
