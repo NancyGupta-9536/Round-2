@@ -10,3 +10,4 @@ coverage/
 .data/
 .claude/
 AGENTS.md
+.vscode/

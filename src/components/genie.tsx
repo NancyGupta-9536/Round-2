@@ -195,6 +195,7 @@ export function Genie({ user, onUser }: { user: Profile; onUser: (u: Profile | n
                     : <><Bike className="size-5" />{STATUS_TEXT[order!.status]}<span className="ml-auto">Track</span></>}
                 </button>
               )}
+              {voice.problem && <p role="alert" className="mb-2 text-sm text-chilli">{voice.problem}</p>}
               <form className="flex items-center gap-1 rounded-2xl border border-line bg-white p-1.5 pl-4 shadow-[0_2px_12px_rgb(20_32_26/0.07)] focus-within:border-leaf focus-within:ring-3 focus-within:ring-leaf/15" onSubmit={(e) => { e.preventDefault(); if (!busy) send(input); }}>
                 <input className="min-w-0 flex-1 bg-transparent py-2 text-base outline-none placeholder:text-muted" value={input} onChange={(e) => setInput(e.target.value)} aria-label="Message Genie" placeholder={voice.listening ? "Listening…" : "Paneer biryani for two…"} maxLength={1000} />
                 {voice.supported && (

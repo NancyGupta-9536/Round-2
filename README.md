@@ -28,6 +28,16 @@ Send it as `Authorization: Bearer <token>`. For Cursor, in `.cursor/mcp.json`:
 }
 ```
 
+In VS Code (Copilot Chat, Agent mode), put this in `.vscode/mcp.json` and click Start above the server name:
+
+```json
+{
+  "servers": {
+    "twiggy": { "type": "http", "url": "https://round-2-wine.vercel.app/mcp", "headers": { "Authorization": "Bearer <token>" } }
+  }
+}
+```
+
 For MCP Inspector, run `npx @modelcontextprotocol/inspector`, choose Streamable HTTP, and enter the URL and token.
 
 | Tool | What it does |
@@ -119,7 +129,7 @@ While testing by hand we also saw Genie say "your order has been placed" when th
 | G1 Streaming and tool trace | Done |
 | G2 Memory of past orders | Done: recent orders are given to Genie |
 | G3 Live tracking in chat | Done, over SSE |
-| Bonus: voice | Speech in and out, in browsers that support it. Built, not tested yet |
+| Bonus: voice | Speech in and out, in browsers that support it. Checked with simulated speech, not yet with a real microphone |
 | Bonus: Hinglish, time of day | In the prompt |
 | Bonus: group orders by shared link | Done: friends add dishes without an account, each checked against their own diet and allergens |
 | Bonus: weather | Not built |
